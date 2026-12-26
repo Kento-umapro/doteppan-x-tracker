@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>どてっぱんX 増加管理ボード</title>
+<script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
+<style>
+  :root { --bg:#0f0d14; --panel:#1a1722; --line:#2e2a3a; --fg:#f3f1f7; --muted:#9a94a8; --c0:#a26bfa; --c1:#f6b445; --c2:#4fe0b0; --ok:#4fe0b0; --bad:#ff6b8a; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg); font-family: "Hiragino Sans", "Noto Sans JP", system-ui, sans-serif; }
+  .wrap { max-width: 1100px; margin: 0 auto; padding: 28px 18px 60px; display: flex; flex-direction: column; gap: 18px; }
+  .eyebrow { font-size: 11px; letter-spacing: .18em; color: var(--muted); margin: 0; }
+  h1 { font-size: clamp(30px, 6vw, 52px); margin: 4px 0; font-weight: 900; }
+  h1 em { font-style: normal; color: var(--c0); }
+  .sub { color: var(--muted); font-size: 13px; margin: 0; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  .tag { border: 1px solid var(--c0); color: var(--c0); border-radius: 6px; padding: 2px 8px; font-weight: 700; }
+  .lead { color: var(--muted); margin: 0; font-size: 14px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 18px; }
+  .hero { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; }
+  .label { display: flex; justify-content: space-between; color: var(--muted); font-size: 12px; margin: 0 0 6px; }
+  .big { font-size: clamp(52px, 10vw, 84px); font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+  .big.f { color: var(--c2); }
+  .unit { color: var(--muted); margin-left: 6px; }
+  .bar { height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; display: flex; margin-top: 14px; }
+  .split { display: flex; flex-wrap: wrap; gap: 22px; margin-top: 12px; }
+  .split div { display: flex; flex-direction: column; }
+  .split span { font-size: 11px; color: var(--muted); }
+  .split b { font-size: 22px; font-variant-numeric: tabular-nums; }
+  .dot { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 4px; }
+  .delta { font-size: 12px; border: 1px solid currentColor; border-radius: 10px; padding: 1px 8px; }
+  .up { color: var(--ok); } .down { color: var(--bad); }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 0; padding: 0; }
+  .stat { padding: 16px; border-right: 1px solid var(--line); }
+  .stat:last-child { border-right: 0; }
+  .stat small { display: block; color: var(--muted); font-size: 11px; }
+  .stat b { display: block; font-size: 26px; margin: 4px 0; font-variant-numeric: tabular-nums; }
+  h2 { font-size: 16px; margin: 0 0 8px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 12px; color: var(--muted); margin-bottom: 8px; }
+  .chart { position: relative; min-height: 300px; }
+  .chart text { fill: var(--muted); font-size: 11px; }
+  .chart .domain, .chart line { stroke: var(--line); }
+  .tip { position: absolute; pointer-events: none; background: #25212f; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font-size: 12px; white-space: nowrap; }
+  .logs { display: flex; flex-direction: column; gap: 14px; max-height: 560px; overflow-y: auto; }
+  .day h3 { font-size: 13px; margin: 0 0 6px; color: var(--muted); font-weight: 600; }
+  .runs { display: flex; flex-wrap: wrap; gap: 6px; }
+  .run { background: #221e2c; border: 1px solid var(--line); border-radius: 8px; padding: 6px 9px; font-size: 12px; font-variant-numeric: tabular-nums; display: flex; gap: 8px; align-items: center; }
+  .run.bad { border-color: var(--bad); }
+  .run i { font-style: normal; color: var(--muted); }
+  .foot { color: var(--muted); font-size: 11px; text-align: right; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <p class="eyebrow">DAILY GROWTH BOARD</p>
+    <h1>どてっぱん<em>X</em> 増加管理ボード</h1>
+    <p class="sub"><span>もんじゃのどてっぱん 公式</span><span class="tag">@doteppan</span><span id="period">—</span></p>
+  </header>
+  <p class="lead" id="summary">読み込み中…</p>
+
+  <section class="hero">
+    <div class="card">
+      <p class="label"><span>今日のいいね</span><span id="todayDate">—</span></p>
+      <div><span class="big" id="todayLikes">—</span><span class="unit">件</span></div>
+      <div class="bar"><div id="barRec" style="background:var(--c0)"></div><div id="barFol" style="background:var(--c1)"></div></div>
+      <div class="split">
+        <div><span><i class="dot" style="background:var(--c0)"></i>おすすめ</span><b id="todayRec">—</b></div>
+        <div><span><i class="dot" style="background:var(--c1)"></i>フォロー中</span><b id="todayFol">—</b></div>
+        <div><span>フォローした人</span><b id="todayFollow">—</b></div>
+        <div><span>もらったいいね</span><b id="todayReceived">—</b></div>
+      </div>
+    </div>
+    <div class="card">
+      <p class="label"><span>フォロワー</span><span class="delta" id="followersDelta">—</span></p>
+      <div><span class="big f" id="followers">—</span></div>
+      <div class="split"><div><span><i class="dot" style="background:var(--c2)"></i>フォロー中</span><b id="following">—</b></div></div>
+    </div>
+  </section>
+
+  <section class="card stats">
+    <div class="stat"><small>いいね総数</small><b id="totalLikes">—</b><small id="totalSplit">—</small></div>
+    <div class="stat"><small>フォロワー増加</small><b id="gain">—</b><small>計測開始から</small></div>
+    <div class="stat"><small>フォロー転換率</small><b id="conversion">—</b><small>フォロワー増 ÷ いいね総数</small></div>
+    <div class="stat"><small>いいね返し率</small><b id="likeBack">—</b><small>もらったいいね ÷ 送ったいいね（前日まで確定）</small></div>
+    <div class="stat"><small>フォローした人（累計）</small><b id="totalFollow">—</b><small>いいね返し・フォローバック</small></div>
+    <div class="stat"><small>計測日数</small><b id="days">—</b><small>日</small></div>
+  </section>
+
+  <section class="card">
+    <h2>推移</h2>
+    <div class="legend"><span><i class="dot" style="background:var(--c0)"></i>おすすめ</span><span><i class="dot" style="background:var(--c1)"></i>フォロー中</span><span><i class="dot" style="background:var(--c2)"></i>フォロワー数（右軸）</span></div>
+    <div class="chart" id="chart"></div>
+  </section>
+
+  <section class="card">
+    <h2>実行ログ</h2>
+    <p class="lead" style="margin-bottom:10px">いつ・何件いいねして、何人フォローしたか</p>
+    <div class="logs" id="logs"></div>
+  </section>
+  <p class="foot" id="updated">—</p>
+</div>
+
+<script>
+const fmt = d3.format(',');
+const n0 = (v) => (v == null || isNaN(+v)) ? 0 : +v;
+const $ = (id) => document.getElementById(id);
+const md = (s) => { if (!s) return '—'; const [y, m, d] = s.split('-'); return `${+m}/${+d} (${'日月火水木金土'[new Date(Date.UTC(+y, +m - 1, +d)).getUTCDay()]})`; };
+
+function build(data) {
+  const m = new Map();
+  const get = (d) => { if (!m.has(d)) m.set(d, {date: d, rec: 0, fol: 0, likes: 0, follow: 0, runs: [], received: null, followers: null, following: null}); return m.get(d); };
+  for (const r of data.runs || []) { const o = get(r.date); o.rec += n0(r.rec); o.fol += n0(r.fol); o.likes += n0(r.rec) + n0(r.fol); o.follow += n0(r.follow); o.runs.push(r); }
+  for (const d of data.daily || []) { const o = get(d.date); if (d.followers != null) o.followers = +d.followers; if (d.following != null) o.following = +d.following; if (d.received != null) o.received = +d.received; }
+  return [...m.values()].sort((a, b) => a.date < b.date ? -1 : 1);
+}
+
+function render(data) {
+  const days = build(data);
+  if (!days.length) { $('summary').textContent = 'まだ記録がありません。'; return; }
+  const last = days[days.length - 1];
+  const wf = days.filter((d) => d.followers != null), f0 = wf[0], f1 = wf[wf.length - 1], fp = wf[wf.length - 2];
+  const totalRec = d3.sum(days, (d) => d.rec), totalFol = d3.sum(days, (d) => d.fol), totalLikes = totalRec + totalFol;
+  const gain = f0 && f1 ? f1.followers - f0.followers : null;
+  const done = days.slice(0, -1).filter((d) => d.received != null);
+  const sentDone = d3.sum(done, (d) => d.likes), recvDone = d3.sum(done, (d) => d.received);
+
+  $('period').textContent = `${md(days[0].date)} — ${md(last.date)} ／ ${days.length}日`;
+  $('todayDate').textContent = md(last.date);
+  $('todayLikes').textContent = fmt(last.likes);
+  $('todayRec').textContent = fmt(last.rec); $('todayFol').textContent = fmt(last.fol);
+  $('barRec').style.width = (last.likes ? last.rec / last.likes * 100 : 0) + '%'; $('barFol').style.width = (last.likes ? last.fol / last.likes * 100 : 0) + '%';
+  $('todayFollow').textContent = fmt(last.follow);
+  $('todayReceived').textContent = last.received != null ? fmt(last.received) : '—';
+  $('followers').textContent = f1 ? fmt(f1.followers) : '—';
+  $('following').textContent = f1 && f1.following != null ? fmt(f1.following) : '—';
+  const dl = f1 && fp ? f1.followers - fp.followers : null; const de = $('followersDelta');
+  de.textContent = dl == null ? '—' : (dl > 0 ? '▲ +' : dl < 0 ? '▼ ' : '± ') + fmt(dl); de.className = 'delta' + (dl > 0 ? ' up' : dl < 0 ? ' down' : '');
+  $('totalLikes').textContent = fmt(totalLikes); $('totalSplit').textContent = `おすすめ ${fmt(totalRec)} ／ フォロー中 ${fmt(totalFol)}`;
+  $('gain').textContent = gain == null ? '—' : (gain >= 0 ? '+' : '') + fmt(gain);
+  $('conversion').textContent = gain != null && totalLikes ? (gain / totalLikes * 100).toFixed(1) + '%' : '—';
+  $('likeBack').textContent = sentDone ? (recvDone / sentDone * 100).toFixed(1) + '%' : '—';
+  $('totalFollow').textContent = fmt(d3.sum(days, (d) => d.follow));
+  $('days').textContent = days.length;
+  $('summary').textContent = `今日はこれまでに ${fmt(last.likes)} 件いいねし、${fmt(last.follow)} 人をフォローしました。` + (f1 ? `フォロワーは ${fmt(f1.followers)} 人` + (gain != null ? `（計測開始から ${gain >= 0 ? '+' : ''}${fmt(gain)} 人）` : '') + '。' : '');
+  $('updated').textContent = data.updatedAt ? '最終更新 ' + data.updatedAt.replace('T', ' ').slice(0, 16) : '';
+  chart(days);
+  logs(days);
+}
+
+function chart(rows) {
+  const el = $('chart'); el.replaceChildren();
+  const W = el.clientWidth || 600, H = 300, m = {t: 12, r: 46, b: 28, l: 46};
+  const x = d3.scaleBand().domain(rows.map((d) => d.date)).range([m.l, W - m.r]).padding(0.2);
+  const y = d3.scaleLinear().domain([0, d3.max(rows, (d) => d.likes) || 1]).nice().range([H - m.b, m.t]);
+  const fr = rows.filter((d) => d.followers != null), ext = d3.extent(fr, (d) => d.followers);
+  const y2 = d3.scaleLinear().domain(fr.length ? [Math.max(0, ext[0] - 5), ext[1] + 5] : [0, 1]).nice().range([H - m.b, m.t]);
+  const svg = d3.select(el).append('svg').attr('width', W).attr('height', H).attr('role', 'img').attr('aria-label', '1日ごとのいいね数とフォロワー数の推移');
+  svg.append('g').attr('transform', `translate(${m.l},0)`).call(d3.axisLeft(y).ticks(5));
+  svg.append('g').attr('transform', `translate(${W - m.r},0)`).call(d3.axisRight(y2).ticks(5));
+  const step = Math.max(1, Math.ceil(rows.length / Math.max(2, Math.floor((W - m.l - m.r) / 56))));
+  svg.append('g').attr('transform', `translate(0,${H - m.b})`).call(d3.axisBottom(x).tickValues(rows.map((d) => d.date).filter((_, i) => i % step === 0)).tickFormat((s) => { const [, a, b] = s.split('-'); return `${+a}/${+b}`; }));
+  svg.append('g').selectAll('rect').data(rows).join('rect').attr('x', (d) => x(d.date)).attr('width', x.bandwidth()).attr('y', (d) => y(d.rec)).attr('height', (d) => y(0) - y(d.rec)).attr('fill', 'var(--c0)');
+  svg.append('g').selectAll('rect').data(rows).join('rect').attr('x', (d) => x(d.date)).attr('width', x.bandwidth()).attr('y', (d) => y(d.likes)).attr('height', (d) => y(d.rec) - y(d.likes)).attr('fill', 'var(--c1)');
+  if (fr.length) {
+    const cx = (d) => x(d.date) + x.bandwidth() / 2;
+    svg.append('path').datum(fr).attr('d', d3.line().x(cx).y((d) => y2(d.followers))).attr('fill', 'none').attr('stroke', 'var(--c2)').attr('stroke-width', 2);
+    svg.append('g').selectAll('circle').data(fr).join('circle').attr('cx', cx).attr('cy', (d) => y2(d.followers)).attr('r', 3).attr('fill', 'var(--c2)');
+  }
+  const tip = document.createElement('div'); tip.className = 'tip'; tip.hidden = true; el.append(tip);
+  svg.append('g').selectAll('rect').data(rows).join('rect').attr('x', (d) => x(d.date)).attr('width', x.bandwidth()).attr('y', m.t).attr('height', H - m.t - m.b).attr('fill', 'transparent')
+    .on('mousemove', (ev, d) => {
+      tip.replaceChildren();
+      [md(d.date), `おすすめ ${fmt(d.rec)} ／ フォロー中 ${fmt(d.fol)}`, `フォロー ${fmt(d.follow)} 人 ／ ${d.runs.length} 回`, d.received != null ? `もらったいいね ${fmt(d.received)}` : '', d.followers != null ? `フォロワー ${fmt(d.followers)} 人` : ''].filter(Boolean).forEach((t, i) => { const p = document.createElement('div'); p.textContent = t; if (!i) p.style.fontWeight = '700'; tip.append(p); });
+      tip.hidden = false; const [px, py] = d3.pointer(ev, el);
+      tip.style.left = Math.min(px + 12, W - tip.offsetWidth - 4) + 'px'; tip.style.top = Math.max(0, py - 40) + 'px';
+    }).on('mouseleave', () => { tip.hidden = true; });
+}
+
+function logs(days) {
+  const el = $('logs'); el.replaceChildren();
+  for (const d of days.slice().reverse()) {
+    const box = document.createElement('div'); box.className = 'day';
+    const h = document.createElement('h3'); h.textContent = `${md(d.date)}・${d.runs.length}ラン`; box.append(h);
+    const wrap = document.createElement('div'); wrap.className = 'runs';
+    for (const r of d.runs.slice().sort((a, b) => a.time < b.time ? -1 : 1)) {
+      const c = document.createElement('div'); c.className = 'run' + (r.status && r.status !== '完了' ? ' bad' : '');
+      const t = document.createElement('i'); t.textContent = r.time;
+      const a = document.createElement('span'); a.style.color = 'var(--c0)'; a.textContent = n0(r.rec);
+      const b = document.createElement('span'); b.style.color = 'var(--c1)'; b.textContent = n0(r.fol);
+      const f = document.createElement('span'); f.textContent = '+' + n0(r.follow) + '人';
+      c.append(t, a, b, f); if (r.status && r.status !== '完了') c.title = r.note || r.status;
+      wrap.append(c);
+    }
+    box.append(wrap); el.append(box);
+  }
+}
+
+let DATA = null;
+fetch('data.json?t=' + Date.now()).then((r) => r.json()).then((d) => { DATA = d; render(d); }).catch(() => { $('summary').textContent = 'データを読み込めませんでした。'; });
+let rt; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => DATA && render(DATA), 150); });
+</script>
+</body>
+</html>
