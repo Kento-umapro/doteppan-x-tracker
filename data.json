@@ -1,5 +1,5 @@
 {
-    "updatedAt":  "2026-12-31T16:15:04+09:00",
+    "updatedAt":  "2026-12-31T17:15:57+09:00",
     "runs":  [
                  {
                      "id":  "2026-12-26T18-33",
@@ -814,6 +814,17 @@
                      "received":  18,
                      "status":  "完了",
                      "note":  ""
+                 },
+                 {
+                     "id":  "2026-12-31T17-00",
+                     "date":  "2026-12-31",
+                     "time":  "17:00",
+                     "rec":  60,
+                     "fol":  20,
+                     "follow":  5,
+                     "received":  12,
+                     "status":  "完了",
+                     "note":  ""
                  }
              ],
     "daily":  [
@@ -849,9 +860,9 @@
                   },
                   {
                       "date":  "2026-12-31",
-                      "followers":  316,
-                      "following":  542,
-                      "received":  197
+                      "followers":  321,
+                      "following":  547,
+                      "received":  209
                   }
               ]
 }
